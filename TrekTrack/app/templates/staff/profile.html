@@ -1,0 +1,63 @@
+{% extends "staff/base.html" %}
+
+{% block title %}My Profile{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7">
+
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h3 class="mb-0">My Profile</h3>
+                </div>
+            
+                <div class="card-body">
+
+                    <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                        <div class="mb-3">
+                            <label class="form-label">Name</label>
+                            <input type="text" class="form-control" name="name" value="{{ current_user.name }}"
+                                required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Linkedin Link</label>
+                            <input type="text" class="form-control" name="resume" value="{{ current_user.resume_link }}"
+                                required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-control" name="email" value="{{ current_user.email }}"
+                                required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Mobile Number</label>
+                            <input type="number" class="form-control" name="mobile" value="{{ current_user.mobile }}"
+                                required>
+                        </div>
+                        <hr>
+
+                        <h5>Change Password</h5>
+                       
+
+                        <div class="mb-3">
+                            <label class="form-label">New Password</label>
+                            <input type="password" class="form-control" name="new_password">
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            Save Changes
+                        </button>
+                </div>
+
+                </form>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+</div>
+{% endblock %}

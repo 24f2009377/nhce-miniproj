@@ -1,0 +1,233 @@
+
+{% extends "user/base.html" %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <h2 class="fw-bold mb-4">My Trek History</h2>
+    {% if invitation_url %}<div class="alert alert-success">Share this one-time family invitation link with the invited email only: <a href="{{ invitation_url }}">{{ invitation_url }}</a><br>It expires in seven days.</div>{% endif %}
+    <p><a href="{{ url_for('user.user_dash') }}#family-access">Manage family access and location consent</a></p>
+    {% if invitations %}<div class="card mb-3"><div class="card-body"><h3 class="h6">Pending family invitations</h3><ul>{% for invitation in invitations %}<li>{{ invitation.invited_email }} · {{ invitation.booking.trek.trek_name }} · expires {{ invitation.expires_at.strftime('%Y-%m-%d %H:%M UTC') }} <form method="post" action="{{ url_for('family.revoke_invitation',invitation_id=invitation.invitation_id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Revoke</button></form></li>{% endfor %}</ul></div></div>{% endif %}
+    {% if family_accesses %}<div class="card mb-4"><div class="card-body"><h3 class="h6">Active family access</h3><ul>{% for access in family_accesses %}<li>{{ access.family_user.name }} ({{ access.family_user.email }}) — {{ access.booking.trek.trek_name }} <form method="post" action="{{ url_for('family.revoke',access_id=access.access_id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Revoke</button></form></li>{% endfor %}</ul></div></div>{% endif %}
+
+    <ul class="nav nav-pills mb-4" id="bookingTabs" role="tablist">
+
+        <li class="nav-item">
+            <button class="nav-link active"
+                    data-bs-toggle="pill"
+                    data-bs-target="#confirmed">
+                Confirmed
+            </button>
+        </li>
+
+        <li class="nav-item ms-2">
+            <button class="nav-link"
+                    data-bs-toggle="pill"
+                    data-bs-target="#completed">
+                Completed
+            </button>
+        </li>
+
+        <li class="nav-item ms-2">
+            <button class="nav-link"
+                    data-bs-toggle="pill"
+                    data-bs-target="#cancelled">
+                Cancelled
+            </button>
+        </li>
+
+    </ul>
+
+
+    <div class="tab-content">
+
+        <!-- CONFIRMED -->
+
+        <div class="tab-pane fade show active" id="confirmed">
+
+            {% if confirmed %}
+
+            <table class="table table-bordered table-hover align-middle">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Trek</th>
+                        <th>Location</th>
+                        <th>Booked On</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for booking in confirmed %}
+
+                    <tr>
+
+                        <td>{{ booking.trek.trek_name }}</td>
+
+                        <td>{{ booking.trek.location }}</td>
+
+                        <td>{{ booking.booking_date }}</td>
+
+                        <td>
+                            <span class="badge bg-success">
+                                Confirmed
+                            </span>
+                        </td>
+
+                        <td>
+
+                            <form method="POST"
+                                  action="{{ url_for('user.cancel_booking', booking_id=booking.booking_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                <button class="btn btn-danger btn-sm">
+                                    Cancel Booking
+                                </button>
+
+                            </form>
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            {% else %}
+
+            <div class="alert alert-info">
+                No confirmed bookings.
+            </div>
+
+            {% endif %}
+
+        </div>
+
+
+
+
+
+        <!-- COMPLETED -->
+
+        <div class="tab-pane fade" id="completed">
+
+            {% if completed %}
+
+            <table class="table table-bordered table-hover align-middle">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Trek</th>
+                        <th>Location</th>
+                        <th>Booked On</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for booking in completed %}
+
+                    <tr>
+
+                        <td>{{ booking.trek.trek_name }}</td>
+
+                        <td>{{ booking.trek.location }}</td>
+
+                        <td>{{ booking.booking_date }}</td>
+
+                        <td>
+
+                            <span class="badge bg-primary">
+                                Completed
+                            </span>
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            {% else %}
+
+            <div class="alert alert-info">
+                No completed treks.
+            </div>
+
+            {% endif %}
+
+        </div>
+
+
+
+
+
+        <!-- CANCELLED -->
+
+        <div class="tab-pane fade" id="cancelled">
+
+            {% if cancelled %}
+
+            <table class="table table-bordered table-hover align-middle">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Trek</th>
+                        <th>Location</th>
+                        <th>Booked On</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for booking in cancelled %}
+
+                    <tr>
+
+                        <td>{{ booking.trek.trek_name }}</td>
+
+                        <td>{{ booking.trek.location }}</td>
+
+                        <td>{{ booking.booking_date }}</td>
+
+                        <td>
+
+                            <span class="badge bg-danger">
+                                Cancelled
+                            </span>
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            {% else %}
+
+            <div class="alert alert-info">
+                No cancelled bookings.
+            </div>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}

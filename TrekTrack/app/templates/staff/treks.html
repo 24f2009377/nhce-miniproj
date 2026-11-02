@@ -1,0 +1,227 @@
+{% extends "staff/base.html" %}
+
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>.staff-treks{max-width:1400px;margin:auto}.staff-map{height:320px;border-radius:.75rem}.trek-card{border:0;box-shadow:0 .25rem 1rem #152b4512}</style>
+<main class="staff-treks"><div class="mb-4"><h1 class="h3 mb-1">Assigned treks</h1><p class="text-muted mb-0">Start tracking when the group sets off. End the trek to stop sharing and complete it.</p>{% if demo_mode %}<div class="alert alert-info py-2 mt-3 mb-0"><strong>Demo mode is on.</strong> The simulated trek control sends clearly labeled demo GPS points through the normal checkpoint workflow.</div>{% endif %}</div>
+<div class="row g-3">{% for trek in treks %}<div class="col-12 col-xl-6"><article class="card trek-card h-100"><div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-start gap-3"><div><h2 class="h5 mb-1">{{ trek.trek_name }}</h2><div class="text-muted">{{ trek.location }} · {{ trek.start_date }}</div></div><span class="badge text-bg-{{ 'success' if trek.status_2=='Completed' else 'primary' if trek.status_2=='In Progress' else 'secondary' }}">{{ trek.status_2 or trek.status }}</span></div>
+    <div class="row small text-muted g-2 my-3"><div class="col-sm-6">{{ trek.difficulty }} · {{ trek.duration }} days</div><div class="col-sm-6">{{ trek.bookings|rejectattr('status','equalto','Cancelled')|list|length }} bookings</div><div class="col-12">Route: {{ trek.start_place or 'Start not set' }} → {{ trek.end_place or 'End not set' }}</div></div>
+    <div id="staff-map-{{ trek.trek_id }}" class="staff-map border mb-3"></div>
+    <div class="d-flex align-items-center gap-3 flex-wrap"><button type="button" class="btn btn-success" id="start-{{ trek.trek_id }}" onclick="startTrek({{ trek.trek_id }})" {% if trek.trek_id in active_tracking_ids or trek.status=='Cancelled' or trek.status_2=='Completed' %}hidden{% elif trek.start_latitude is none or trek.end_latitude is none %}disabled title="Admin must configure the route first"{% endif %}>Start trek</button><button type="button" class="btn btn-outline-primary" id="demo-{{ trek.trek_id }}" data-active="{{ 'true' if trek.trek_id in active_tracking_ids else 'false' }}" onclick="runDemoTrek({{ trek.trek_id }})" {% if not demo_mode or trek.status=='Cancelled' or trek.status_2=='Completed' %}hidden{% endif %}>{{ 'Simulate checkpoint movement' if trek.trek_id in active_tracking_ids else 'Start simulated trek' }}</button><button type="button" class="btn btn-outline-secondary" id="demo-stop-{{ trek.trek_id }}" onclick="stopDemoTrek({{ trek.trek_id }})" hidden>Stop simulation</button><button type="button" class="btn btn-danger" id="end-{{ trek.trek_id }}" onclick="endTrek({{ trek.trek_id }})" {% if trek.trek_id not in active_tracking_ids %}hidden{% endif %}>End trek</button><span class="small text-muted" id="share-status-{{ trek.trek_id }}">{% if trek.trek_id in active_tracking_ids %}Sharing location · keep this page open{% elif trek.start_latitude is none or trek.end_latitude is none %}Admin route setup needed{% else %}Not started{% endif %}</span><button class="btn btn-outline-secondary btn-sm ms-auto" data-bs-toggle="modal" data-bs-target="#users{{trek.trek_id}}">Manage bookings</button></div>
+    <div class="small text-muted mt-2">Starting requests browser GPS permission and shares the staff member’s location with admins and authorized family. Checkpoints are marked reached automatically when staff arrives nearby. Browser tracking requires this page to remain active.</div>
+    <h3 class="h6 mt-4">Checkpoint progress</h3><ol id="checkpoint-list-{{ trek.trek_id }}" class="mb-0">{% for cp in trek.checkpoints if cp.active %}<li data-sequence="{{ cp.sequence }}"><span>{{ cp.name }}</span> {% if cp.visits %}<span class="badge text-bg-success checkpoint-status">Reached</span>{% else %}<span class="text-muted checkpoint-status">Upcoming</span>{% endif %}</li>{% else %}<li class="text-muted">No checkpoints configured.</li>{% endfor %}</ol>
+</div></article></div>{% else %}<div class="col-12"><div class="alert alert-info">No treks are assigned to you.</div></div>{% endfor %}</div></main>
+
+<!-- ===========================
+     User Modals
+============================ -->
+{% for trek in treks %}
+<div class="modal fade" id="users{{trek.trek_id}}" tabindex="-1">
+
+    <div class="modal-dialog modal-xl">
+
+        <div class="modal-content">
+
+            <div class="modal-header">
+
+                <h5 class="modal-title">
+                    {{trek.trek_name}} Participants
+                </h5>
+
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+
+            </div>
+
+            <div class="modal-body">
+
+                <ul class="nav nav-tabs">
+
+                    <li class="nav-item">
+
+                        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#active{{trek.trek_id}}">
+                            Bookings
+                        </button>
+
+                    </li>
+
+                    <li class="nav-item">
+
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#cancelled{{trek.trek_id}}">
+                            Cancelled
+                        </button>
+
+                    </li>
+
+                </ul>
+                <div class="tab-content mt-3">
+
+                    <div class="tab-pane fade show active" id="active{{trek.trek_id}}">
+
+                        <table class="table table-striped">
+
+                            <thead>
+
+                                <tr>
+
+                                    <th>#</th>
+
+                                    <th>Name</th>
+
+                                    <th>Email</th>
+
+                                    <th>Status</th>
+
+                                    <th>Action</th>
+
+                                </tr>
+
+                            </thead>
+
+                            <tbody>
+
+                                {% for booking in trek.bookings %}
+
+                                {% if booking.status=="Pending" or booking.status=="Confirmed" %}
+
+                                <tr>
+
+                                    <td>{{loop.index}}</td>
+
+                                    <td>{{booking.user.name}}</td>
+
+                                    <td>{{booking.user.email}}</td>
+
+                                    <td>
+                                        {% if booking.status=="Confirmed" %}
+                                        <span class="badge bg-success">
+
+                                            {{booking.status}}
+
+                                        </span>
+                                        {% else %}
+                                        <span class="badge bg-warning">
+
+                                            {{booking.status}}
+
+                                        </span>
+                                        {%endif%}
+
+
+                                    </td>
+
+                                    <td>
+
+                                        {% if booking.status=="Confirmed" %}
+
+                                        <form method="post" action="/staff/booking/Cancel/{{booking.booking_id}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger btn-sm">Cancel</button></form>
+
+                                        {% endif %}
+
+                                    </td>
+
+                                </tr>
+
+                                {% endif %}
+
+                                {% endfor %}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+                    <div class="tab-pane fade" id="cancelled{{trek.trek_id}}">
+
+                        <table class="table table-striped">
+
+                            <thead>
+
+                                <tr>
+
+                                    <th>#</th>
+
+                                    <th>Name</th>
+
+                                    <th>Email</th>
+
+                                    <th>Status</th>
+
+                                    <th>Action</th>
+
+                                </tr>
+
+                            </thead>
+
+                            <tbody>
+
+                                {% for booking in trek.bookings %}
+
+                                {% if booking.status=="Cancelled" %}
+
+                                <tr>
+
+                                    <td>{{loop.index}}</td>
+
+                                    <td>{{booking.user.name}}</td>
+
+                                    <td>{{booking.user.email}}</td>
+
+                                    <td>
+
+                                        <span class="badge bg-danger">
+
+                                            Cancelled
+
+                                        </span>
+
+                                    </td>
+
+                                    <td>
+
+                                        <form method="post" action="/staff/booking/Restore/{{booking.booking_id}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-success btn-sm">Restore</button></form>
+
+                                    </td>
+
+                                </tr>
+
+                                {% endif %}
+
+                                {% endfor %}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+{% endfor %}
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const csrf=document.querySelector('meta[name="csrf-token"]').content,staffWatch={},staffMaps={},staffLastSent={},demoRuns={},demoMode={{ 'true' if demo_mode else 'false' }};
+async function sendStaff(url,data={}){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(data)});if(!r.ok)throw new Error(await r.text());return r.json()}
+function showStaffPoint(id,lat,lon,popupText){const state=staffMaps[id],point=[lat,lon];if(state.staffMarker){state.staffMarker.setLatLng(point);state.staffMarker.setPopupContent(popupText)}else state.staffMarker=L.marker(point).addTo(state.map).bindPopup(popupText);state.track.push(point);if(state.trackLine)state.trackLine.setLatLngs(state.track);else state.trackLine=L.polyline(state.track,{color:'#e25e3e',weight:4}).addTo(state.map)}
+function showReached(id,result){if(!result.checkpoint_reached)return;const item=document.querySelector('#checkpoint-list-'+id+' li[data-sequence="'+result.checkpoint_sequence+'"] .checkpoint-status');if(item){item.className='badge text-bg-success checkpoint-status';item.textContent='Reached'}document.getElementById('share-status-'+id).textContent='Checkpoint reached: '+result.checkpoint_reached}
+async function postFix(id,p){const result=await sendStaff('/safety/staff/'+id+'/location',{latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy});staffLastSent[id]=Date.now();showStaffPoint(id,p.coords.latitude,p.coords.longitude,'Your live location');showReached(id,result);if(!result.checkpoint_reached)document.getElementById('share-status-'+id).textContent='Sharing location · last update '+new Date().toLocaleTimeString()}
+function beginWatch(id){if(!navigator.geolocation){document.getElementById('share-status-'+id).textContent='GPS is not supported by this browser.';return}staffWatch[id]=navigator.geolocation.watchPosition(async p=>{if(Date.now()-(staffLastSent[id]||0)<10000)return;try{await postFix(id,p)}catch(e){document.getElementById('share-status-'+id).textContent='Location update failed: '+e.message}},error=>{document.getElementById('share-status-'+id).textContent='GPS error: '+error.message},{enableHighAccuracy:true,maximumAge:4000,timeout:20000})}
+async function startTrek(id){const status=document.getElementById('share-status-'+id);if(!navigator.geolocation){status.textContent='GPS is unavailable in this browser.';return}status.textContent='Requesting GPS permission…';navigator.geolocation.getCurrentPosition(async p=>{try{await sendStaff('/safety/staff/'+id+'/start');await postFix(id,p);document.getElementById('start-'+id).hidden=true;document.getElementById('end-'+id).hidden=false;beginWatch(id)}catch(e){status.textContent='Could not start trek: '+e.message}},e=>{status.textContent='GPS permission/location error: '+e.message},{enableHighAccuracy:true,maximumAge:3000,timeout:20000})}
+function stopDemoTrek(id){if(demoRuns[id])demoRuns[id].stop=true;sessionStorage.setItem('trek-demo-'+id,'stopped');document.getElementById('demo-stop-'+id).hidden=true}
+async function runDemoTrek(id,resuming=false){if(!demoMode||demoRuns[id]?.running)return;const state=staffMaps[id],button=document.getElementById('demo-'+id),status=document.getElementById('share-status-'+id);if(!state||state.routePoints.length<2){status.textContent='This trek needs a start, checkpoints, and end point before demo movement.';return}button.disabled=true;try{if(button.dataset.active!=='true'){status.textContent='Starting simulated trek…';await sendStaff('/safety/staff/'+id+'/start');button.dataset.active='true';document.getElementById('start-'+id).hidden=true;document.getElementById('end-'+id).hidden=false}if(staffWatch[id]!==undefined){navigator.geolocation.clearWatch(staffWatch[id]);delete staffWatch[id]}sessionStorage.setItem('trek-demo-'+id,'running');demoRuns[id]={running:true,stop:false};document.getElementById('demo-stop-'+id).hidden=false;status.textContent='SIMULATED GPS · moving along the trek line';const points=state.routePoints;for(let leg=0;leg<points.length-1;leg++){for(let step=1;step<=5;step++){if(demoRuns[id].stop)break;const fraction=step/5,lat=points[leg].lat+(points[leg+1].lat-points[leg].lat)*fraction,lon=points[leg].lng+(points[leg+1].lng-points[leg].lng)*fraction;const result=await sendStaff('/safety/staff/'+id+'/location',{latitude:lat,longitude:lon,accuracy:5});showStaffPoint(id,lat,lon,'SIMULATED GPS · demo only');showReached(id,result);if(!result.checkpoint_reached)status.textContent='SIMULATED GPS · last update '+new Date().toLocaleTimeString();await new Promise(resolve=>setTimeout(resolve,1200))}if(demoRuns[id].stop)break}const stopped=demoRuns[id].stop;status.textContent=stopped?'Demo movement stopped · trek is still active':'Demo movement complete · use End trek to finish';if(stopped)sessionStorage.setItem('trek-demo-'+id,'stopped');else sessionStorage.setItem('trek-demo-'+id,'complete');button.textContent=stopped?'Resume simulated movement':'Demo movement complete';button.disabled=!stopped;document.getElementById('demo-stop-'+id).hidden=true}catch(e){status.textContent='Demo simulation failed: '+e.message;button.disabled=false;sessionStorage.removeItem('trek-demo-'+id)}finally{if(demoRuns[id])demoRuns[id].running=false}}
+async function endTrek(id){const status=document.getElementById('share-status-'+id);stopDemoTrek(id);sessionStorage.removeItem('trek-demo-'+id);if(staffWatch[id]!==undefined){navigator.geolocation.clearWatch(staffWatch[id]);delete staffWatch[id]}try{await sendStaff('/safety/staff/'+id+'/stop');status.textContent='Trek ended · location sharing stopped';document.getElementById('end-'+id).hidden=true;document.getElementById('start-'+id).hidden=true;document.getElementById('demo-'+id).hidden=true;setTimeout(()=>location.reload(),800)}catch(e){status.textContent='Could not end trek: '+e.message}}
+{% for trek in treks %}
+(function(){const id={{ trek.trek_id }},map=L.map('staff-map-'+id).setView([20.5937,78.9629],5);staffMaps[id]={map,track:[],trackLine:null,staffMarker:null,routePoints:[]};L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);const points=[];{% if trek.start_latitude is not none %}points.push([{{ trek.start_latitude }},{{ trek.start_longitude }}]);L.marker(points[points.length-1]).addTo(map).bindPopup('Start · '+{{ (trek.start_place or '')|tojson }});{% endif %}{% for cp in trek.checkpoints if cp.active and cp.latitude is not none and cp.longitude is not none %}points.push([{{ cp.latitude }},{{ cp.longitude }}]);L.marker(points[points.length-1]).addTo(map).bindPopup('Checkpoint {{ cp.sequence }} · '+{{ cp.name|tojson }});{% endfor %}{% if trek.end_latitude is not none %}points.push([{{ trek.end_latitude }},{{ trek.end_longitude }}]);L.marker(points[points.length-1]).addTo(map).bindPopup('End · '+{{ (trek.end_place or '')|tojson }});{% endif %}staffMaps[id].routePoints=points.map(p=>L.latLng(p[0],p[1]));if(points.length>1)L.polyline(points,{color:'#1769aa',weight:4}).addTo(map);if(points.length)map.fitBounds(points,{padding:[20,20],maxZoom:15});{% if trek.trek_id in active_tracking_ids %}if(sessionStorage.getItem('trek-demo-'+id)==='running')runDemoTrek(id,true);else if(!['complete','stopped'].includes(sessionStorage.getItem('trek-demo-'+id))&&navigator.geolocation)beginWatch(id);{% endif %}})();
+{% endfor %}
+</script>
+{% endblock %}
+

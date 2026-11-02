@@ -1,0 +1,173 @@
+{% extends "user/base.html" %}
+
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>.customer-route-map{height:280px;border-radius:.75rem}</style>
+{% if config.get('TREKTRACK_DEMO_MODE') %}<div class="container mt-3"><div class="alert alert-info py-2">Demo mode is enabled. Staff location updates may be simulated for the demonstration.</div></div>{% endif %}
+
+<div class="container mt-4">
+
+    <h2 class="fw-bold mb-4">Welcome, {{ current_user.name }}</h2>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <h3>Available Treks</h3>
+
+        <form method="GET" class="d-flex gap-3">
+
+            <select name="difficulty" class="form-select" onchange="this.form.submit()">
+                <option value="">Difficulty: All</option>
+
+                <option value="Easy" {% if difficulty=="Easy" %}selected{% endif %}>
+                    Easy
+                </option>
+
+                <option value="Moderate" {% if difficulty=="Moderate" %}selected{% endif %}>
+                    Moderate
+                </option>
+
+                <option value="Hard" {% if difficulty=="Hard" %}selected{% endif %}>
+                    Hard
+                </option>
+
+            </select>
+
+            <select name="location" class="form-select" onchange="this.form.submit()">
+
+                <option value="">Location: All</option>
+
+                {% for loc in locations %}
+                <option value="{{ loc }}" {% if location==loc %}selected{% endif %}>
+                    {{ loc }}
+                </option>
+                {% endfor %}
+
+            </select>
+
+        </form>
+
+    </div>
+
+    <div class="row">
+
+        {% if treks %}
+
+        {% for trek in treks %}
+
+        <div class="col-lg-4 col-md-6 mb-4">
+
+            <div class="card shadow-sm h-100">
+
+                <div class="card-body">
+
+                    <h4 class="card-title d-flex align-items-center gap-2">
+
+                        {{ trek.trek_name }}
+
+                        {% if trek.status_2=="Started" %}
+                        <span class="badge bg-warning text-dark">Started</span>
+                        {% elif trek.status_2=="Ongoing" %}
+                        <span class="badge bg-primary">Ongoing</span>
+                        {% elif trek.status_2=="Completed" %}
+                        <span class="badge bg-success">Completed</span>
+                        {% endif %}
+
+                    </h4>
+
+                    <p><strong>Location:</strong> {{ trek.location }}</p>
+                    <p><strong>Difficulty:</strong> {{ trek.difficulty }}</p>
+                    <p><strong>Available Slots:</strong> {{ trek.slots }}</p>
+                    <p><strong>Price:</strong> ₹{{ trek.price }}</p>
+                    <p><strong>Start:</strong> {{ trek.start_date }}</p>
+                    <p><strong>End:</strong> {{ trek.end_date }}</p>
+                    <p><strong>Duration:</strong> {{ trek.duration }} Days</p>
+
+                        {% if trek.status != "Open" %}
+                        <button class="btn btn-secondary" disabled>Closed</button>
+
+                        {% elif trek.slots <= 0 %} <button class="btn btn-secondary" disabled>Full</button>
+
+                            {% elif trek.trek_id in booked_trek_ids %}
+                            <button class="btn btn-success" disabled>Already Booked</button>
+
+                            {% else %}
+                            <form method="POST" action="{{ url_for('user.book_trek', trek_id=trek.trek_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-primary">
+                                    Book Now
+                                </button>
+                            </form>
+                            {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+        {% endfor %}
+
+        {% else %}
+
+        <div class="col-12">
+
+            <div class="alert alert-warning text-center">
+                No treks found matching your filters.
+            </div>
+
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+<section class="container mt-5" id="family-access">
+    <h3>Family access and trek safety</h3>
+    {% if invitation_url %}<div class="alert alert-success">One-time invitation link: <a href="{{ invitation_url }}">{{ invitation_url }}</a><br>Share it only with the invited person. It expires in 7 days.</div>{% endif %}
+    {% for booking in bookings if booking.status == 'Confirmed' %}
+    <div class="card mb-3"><div class="card-body"><h4 class="h5">{{ booking.trek.trek_name }} · booking {{ booking.booking_id }}</h4>
+        <form method="post" action="{{ url_for('family.invite',booking_id=booking.booking_id) }}" class="row g-2 align-items-end"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="col-md-6"><label class="form-label">Invite family by email</label><input class="form-control" type="email" name="email" required placeholder="family@example.com"></div><div class="col-md-3"><button class="btn btn-outline-primary">Create invite</button></div></form>
+        <ul class="mt-3">{% for access in family_accesses if access.booking_id == booking.booking_id %}<li>{{ access.family_user.name }} ({{ access.family_user.email }}) <form class="d-inline" method="post" action="{{ url_for('family.revoke',access_id=access.access_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Revoke</button></form></li>{% endfor %}</ul>
+        {% for invitation in family_invitations if invitation.booking_id == booking.booking_id and invitation.status == 'pending' %}<div class="small mb-1">Pending invite: {{ invitation.invited_email }} · expires {{ invitation.expires_at.strftime('%Y-%m-%d %H:%M UTC') }} <form class="d-inline" method="post" action="{{ url_for('family.revoke_invitation',invitation_id=invitation.invitation_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Revoke invite</button></form></div>{% endfor %}
+        {% if booking.trek.geofence and booking.trek.geofence.active and booking.trek.status_2 == 'In Progress' and booking.trek.status != 'Cancelled' %}
+        <div class="border rounded p-3 mt-3"><h5 class="h6">Optional customer location monitoring</h5><p class="small">With your consent, GPS updates are checked against the trek route. If a location is farther from the route line than the configured radius, admins receive an alert. Family members never see your coordinates. Tracking works while this page remains active; missing updates do not create alerts.</p><label class="form-check mb-2"><input type="checkbox" class="form-check-input" id="consent-{{ booking.booking_id }}"> I consent to share my location with TrekTrack for this booking.</label><button class="btn btn-sm btn-success" onclick="customerStart({{ booking.booking_id }})">Start location sharing</button> <button class="btn btn-sm btn-outline-secondary" onclick="customerStop({{ booking.booking_id }})">Stop</button><span id="gps-{{ booking.booking_id }}" class="small ms-2">Not sharing</span></div>
+        {% endif %}
+    </div></div>
+    {% endfor %}
+</section>
+
+<section class="container mt-5"><h3>Checkpoint notifications</h3><ul id="customer-notification-feed" class="list-group">{% for note in notifications %}<li class="list-group-item"><strong>{{ note.title }}</strong> — {{ note.message }} <small class="text-muted">{{ note.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</small>{% if not note.read_at %}<form class="d-inline" method="post" action="{{ url_for('safety.notification_read',notification_id=note.notification_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-link">Mark read</button></form>{% endif %}</li>{% else %}<li class="list-group-item text-muted">No notifications yet.</li>{% endfor %}</ul></section>
+
+<script>
+const csrfToken=document.querySelector('meta[name="csrf-token"]').content;const customerWatches={};
+async function gpsPost(url,data={}){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify(data)});if(!r.ok)throw new Error(await r.text());return r.json()}
+async function customerStart(id){const label=document.getElementById('gps-'+id);if(!document.getElementById('consent-'+id).checked){label.textContent='Consent is required.';return}if(!navigator.geolocation){label.textContent='GPS is unavailable in this browser.';return}label.textContent='Requesting GPS permission…';navigator.geolocation.getCurrentPosition(async p=>{try{await gpsPost('/safety/customer/booking/'+id+'/start',{consent:true});await gpsPost('/safety/customer/booking/'+id+'/location',{latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy});label.textContent='Sharing in foreground · last sent '+new Date().toLocaleTimeString();let lastSent=Date.now();customerWatches[id]=navigator.geolocation.watchPosition(async q=>{if(Date.now()-lastSent<10000)return;lastSent=Date.now();try{await gpsPost('/safety/customer/booking/'+id+'/location',{latitude:q.coords.latitude,longitude:q.coords.longitude,accuracy:q.coords.accuracy});label.textContent='Sharing in foreground · last sent '+new Date().toLocaleTimeString()}catch(e){label.textContent='Update failed; tracking may have stopped.'}},e=>{label.textContent='GPS error: '+e.message},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}catch(e){label.textContent='Could not start: '+e.message}},e=>{label.textContent='GPS permission/location error: '+e.message},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}
+async function customerStop(id){if(customerWatches[id]!==undefined){navigator.geolocation.clearWatch(customerWatches[id]);delete customerWatches[id]}try{await gpsPost('/safety/customer/booking/'+id+'/stop');document.getElementById('gps-'+id).textContent='Location sharing stopped'}catch(e){document.getElementById('gps-'+id).textContent='Could not confirm stop; reload and retry.'}}
+function renderNotificationFeed(list,notes){list.replaceChildren();if(!notes.length){const li=document.createElement('li');li.className='list-group-item text-muted';li.textContent='No notifications yet.';list.append(li);return}notes.forEach(note=>{const li=document.createElement('li');li.className='list-group-item';const title=document.createElement('strong');title.textContent=note.title;li.append(title,document.createTextNode(' — '+note.message+' '));const time=document.createElement('small');time.className='text-muted';time.textContent=new Date(note.created_at).toLocaleString();li.append(time);if(!note.read){const form=document.createElement('form');form.method='post';form.action='/notifications/'+note.id+'/read';form.className='d-inline';const token=document.createElement('input');token.type='hidden';token.name='csrf_token';token.value=csrfToken;form.append(token);const button=document.createElement('button');button.className='btn btn-sm btn-link';button.textContent='Mark read';form.append(button);li.append(form)}list.append(li)})}
+async function refreshCustomerNotifications(){try{const response=await fetch('/safety/notification-feed');if(!response.ok)return;const data=await response.json();renderNotificationFeed(document.getElementById('customer-notification-feed'),data.notifications)}catch(e){}}
+refreshCustomerNotifications();setInterval(refreshCustomerNotifications,5000);
+</script>
+
+<section class="container mt-5">
+    <h3>Trek progress and checkpoint history</h3>
+    {% for booking in bookings %}
+    <div class="card mb-2"><div class="card-body"><strong>{{ booking.trek.trek_name }}</strong> · {{ booking.status }}
+        <div id="customer-route-map-{{ booking.booking_id }}" class="customer-route-map border my-3"></div>
+        <ol class="mb-0">{% for checkpoint in booking.trek.checkpoints if checkpoint.active %}
+            <li>{{ checkpoint.name }} — {% if checkpoint.visits %}Reached {{ checkpoint.visits[0].reached_at.strftime('%Y-%m-%d %H:%M UTC') }}{% else %}Upcoming{% endif %}</li>
+        {% else %}<li>No checkpoints configured.</li>{% endfor %}</ol>
+    </div></div>
+    {% else %}<p>No bookings yet.</p>{% endfor %}
+</section>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+{% for booking in bookings %}<script>(function(){
+  const map=L.map('customer-route-map-{{ booking.booking_id }}').setView([20.5937,78.9629],5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  const points=[];
+  {% if booking.trek.start_latitude is not none %}points.push([{{ booking.trek.start_latitude }},{{ booking.trek.start_longitude }}]);L.marker(points[points.length-1]).addTo(map).bindPopup('Start · '+{{ (booking.trek.start_place or 'Start')|tojson }});{% endif %}
+  {% for cp in booking.trek.checkpoints if cp.active and cp.latitude is not none and cp.longitude is not none %}points.push([{{ cp.latitude }},{{ cp.longitude }}]);L.marker(points[points.length-1]).addTo(map).bindPopup('Checkpoint {{ cp.sequence }} · '+{{ cp.name|tojson }});{% endfor %}
+  {% if booking.trek.end_latitude is not none %}points.push([{{ booking.trek.end_latitude }},{{ booking.trek.end_longitude }}]);L.marker(points[points.length-1]).addTo(map).bindPopup('End · '+{{ (booking.trek.end_place or 'End')|tojson }});{% endif %}
+  if(points.length>1)L.polyline(points,{color:'#1769aa',weight:5}).addTo(map);if(points.length)map.fitBounds(points,{padding:[22,22],maxZoom:15});setTimeout(()=>map.invalidateSize(),120)
+})();</script>{% endfor %}
+{% endblock %}

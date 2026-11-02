@@ -1,0 +1,111 @@
+{%extends "admin/base.html"%}
+{%block content%}
+<div class="'card-body">
+    <ul class="nav nav-tabs" id="myTab" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="pills-active-cust-tab" data-bs-toggle="tab"
+                data-bs-target="#pills-active-cust" type="button" role="tab" aria-controls="home-tab-pane"
+                aria-selected="true">Active</button>
+        </li>
+
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="pills-flagged-cust-tab" data-bs-toggle="tab"
+                data-bs-target="#pills-flagged-cust" type="button" role="tab" aria-controls="contact-tab-pane"
+                aria-selected="false">Flagged</button>
+        </li>
+
+    </ul>
+    <div class="tab-content" id="myTabContent">
+        <div class="tab-pane fade show active" id="pills-active-cust" role="tabpanel" aria-labelledby="home-tab"
+            tabindex="0">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cust in customers %}
+                    {% if cust.status=="active" %}
+                    <tr>
+                        <th scope="row">1</th>
+                        <td>{{cust.name}}</td>
+                        <td>{{cust.email}}</td>
+                        <td class="d-flex gap-3">
+                            <button class="btn btn-primary " data-bs-toggle="modal" data-bs-target="#history{{cust.user_id}}">
+                                View History
+                            </button>
+                            <div class="modal" id="history{{cust.user_id}}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">{{cust.name}} History</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                                aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                    
+                                            {% for booking in cust.bookings %}
+
+                                            <div class="card mb-2">
+                                                <div class="card-body">
+
+                                                    <h6>{{ booking.trek.trek_name }}</h6>
+
+                                                    <p>Booking Date : {{ booking.booking_date }}</p>
+
+                                                    <p>Status : {{ booking.status }}</p>
+
+                                                </div>
+
+                                            </div>
+
+                                            {% endfor %}
+
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <form class="d-inline" method="post" action="/admin/customer/Flag/{{ cust.user_id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Flag</button></form>
+
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="tab-pane fade" id="pills-flagged-cust" role="tabpanel" aria-labelledby="contact-tab" tabindex="0">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                {% for cust in customers %}
+                {% if cust.status=="flagged" %}
+                <tr>
+                    <th scope="row">1</th>
+                    <td>{{cust.name}}</td>
+                    <td>{{cust.email}}</td>
+                    <td>
+                        <form class="d-inline" method="post" action="/admin/customer/Unflag/{{ cust.user_id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Unflag</button></form>
+
+                    </td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</div>
+{%endblock content%}

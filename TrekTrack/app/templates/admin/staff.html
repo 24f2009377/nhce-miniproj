@@ -1,0 +1,112 @@
+{% extends "admin/base.html"%}
+{%block content%}
+ <div class="'card-body">
+        <ul class="nav nav-tabs" id="myTab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="pills-active-prof-tab" data-bs-toggle="tab"
+                    data-bs-target="#pills-active-profs" type="button" role="tab" aria-controls="home-tab-pane"
+                    aria-selected="true">Active</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="pills-requested-prof-tab" data-bs-toggle="tab"
+                    data-bs-target="#pills-requested-profs" type="button" role="tab" aria-controls="profile-tab-pane"
+                    aria-selected="false">Requested</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="pills-flagged-prof-tab" data-bs-toggle="tab"
+                    data-bs-target="#pills-flagged-profs" type="button" role="tab" aria-controls="contact-tab-pane"
+                    aria-selected="false">Flagged</button>
+            </li>
+
+        </ul>
+        <div class="tab-content" id="myTabContent">
+            <div class="tab-pane fade show active" id="pills-active-profs" role="tabpanel" aria-labelledby="home-tab"
+                tabindex="0">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for prof in profs %}
+                        {% if prof.status=="active" %}
+                        <tr>
+                            <th scope="row">1</th>
+                            <td>{{prof.name}}</td>
+                            <td>{{prof.email}}</td>
+                            <td>
+                                <form class="d-inline" method="post" action="/admin/professional/Flag/{{ prof.user_id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Flag</button></form>
+                                <a type="button" href="{{prof.resume_link}}" class="btn btn-primary">View Linkedin</a>
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="tab-pane fade" id="pills-requested-profs" role="tabpanel" aria-labelledby="profile-tab"
+                tabindex="0">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for prof in profs %}
+                        {% if prof.status=="pending" %}
+                        <tr>
+                            <th scope="row">1</th>
+                            <td>{{prof.name}}</td>
+                            <td>{{prof.email}}</td>
+                            <td>
+                                <form class="d-inline" method="post" action="/admin/professional/Accept/{{ prof.user_id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Accept</button></form>
+                                <form class="d-inline" method="post" action="/admin/professional/Reject/{{ prof.user_id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Reject</button></form>
+                                <a type="button" href="{{prof.resume_link}}" class="btn btn-primary">View Linkedin</a>
+
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="tab-pane fade" id="pills-flagged-profs" role="tabpanel" aria-labelledby="contact-tab"
+                tabindex="0">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for prof in profs %}
+                        {% if prof.status=="flagged" %}
+                        <tr>
+                            <th scope="row">1</th>
+                            <td>{{prof.name}}</td>
+                            <td>{{prof.email}}</td>
+                            <td>
+                                <form class="d-inline" method="post" action="/admin/professional/Unflag/{{ prof.user_id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Unflag</button></form>
+
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+{%endblock%}

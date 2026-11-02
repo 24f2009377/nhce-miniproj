@@ -1,0 +1,284 @@
+{% extends "admin/base.html"%}
+{%block content%}
+    <div class="d-flex justify-content-center">
+        <div class="card" style="width: 25rem;">
+            <div class="card-header">
+                Search
+            </div>
+            <div class="card-body">
+                <form method="POST" action="#"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="d-flex gap-2">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="query_type" value="professional"
+                                id="checkDefault">
+                            <label class="form-check-label" for="checkDefault">
+                                Staff
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="query_type" value="customer"
+                                id="checkChecked">
+                            <label class="form-check-label" for="checkChecked">
+                                Trekker
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="query_type" value="treks"
+                                id="checkChecked">
+                            <label class="form-check-label" for="checkChecked">
+                                Treks
+                            </label>
+                        </div>
+                    </div>
+                    <div class="form-floating mb-3">
+                        <input type="text" class="form-control" id="floatingInput" name="query">
+                        <label for="floatingInput">Search</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Search</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+
+    {% if query_type=='professional' %}
+    <div class="'card-body">
+        <ul class="nav nav-tabs" id="myTab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="pills-active-prof-tab" data-bs-toggle="tab"
+                    data-bs-target="#pills-active-profs" type="button" role="tab" aria-controls="home-tab-pane"
+                    aria-selected="true">Active</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="pills-requested-prof-tab" data-bs-toggle="tab"
+                    data-bs-target="#pills-requested-profs" type="button" role="tab" aria-controls="profile-tab-pane"
+                    aria-selected="false">Requested</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="pills-flagged-prof-tab" data-bs-toggle="tab"
+                    data-bs-target="#pills-flagged-profs" type="button" role="tab" aria-controls="contact-tab-pane"
+                    aria-selected="false">Flagged</button>
+            </li>
+
+        </ul>
+        <div class="tab-content" id="myTabContent">
+            <div class="tab-pane fade show active" id="pills-active-profs" role="tabpanel" aria-labelledby="home-tab"
+                tabindex="0">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for prof in profs %}
+                        {% if prof.status=="active" %}
+                        <tr>
+                            <th scope="row">1</th>
+                            <td>{{prof.name}}</td>
+                            <td>{{prof.email}}</td>
+                            <td>
+                                <form class="d-inline" method="post" action="/admin/professional/Flag/{{ prof.user_id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Flag</button></form>
+                                <a type="button" href="{{prof.resume_link}}" class="btn btn-primary">View Linkedin</a>
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="tab-pane fade" id="pills-requested-profs" role="tabpanel" aria-labelledby="profile-tab"
+                tabindex="0">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for prof in profs %}
+                        {% if prof.status=="pending" %}
+                        <tr>
+                            <th scope="row">1</th>
+                            <td>{{prof.name}}</td>
+                            <td>{{prof.email}}</td>
+                            <td>
+                                <form class="d-inline" method="post" action="/admin/professional/Accept/{{ prof.user_id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Accept</button></form>
+                                <form class="d-inline" method="post" action="/admin/professional/Reject/{{ prof.user_id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Reject</button></form>
+                                <a type="button" href="{{prof.resume_link}}" class="btn btn-primary">View Linkedin</a>
+
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="tab-pane fade" id="pills-flagged-profs" role="tabpanel" aria-labelledby="contact-tab"
+                tabindex="0">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for prof in profs %}
+                        {% if prof.status=="flagged" %}
+                        <tr>
+                            <th scope="row">1</th>
+                            <td>{{prof.name}}</td>
+                            <td>{{prof.email}}</td>
+                            <td>
+                                <form class="d-inline" method="post" action="/admin/professional/Unflag/{{ prof.user_id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Unflag</button></form>
+
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+    
+    {% elif query_type=='customer' %}
+    <div class="'card">
+        <div class="class-header">
+            Trekker
+        </div>
+        <div class="card-body">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cust in customers %}
+                
+                    <tr>
+                        <th scope="row">1</th>
+                        <td>{{cust.name}}</td>
+                        <td>{{cust.email}}</td>
+                        <td class="d-flex gap-2">
+                             <button class="btn btn-primary " data-bs-toggle="modal" data-bs-target="#history{{cust.user_id}}">
+                                View History
+                            </button>
+                            <div class="modal" id="history{{cust.user_id}}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">{{cust.name}} History</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                                aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                    
+                                            {% for booking in cust.bookings %}
+
+                                            <div class="card mb-2">
+                                                <div class="card-body">
+
+                                                    <h6>{{ booking.trek.trek_name }}</h6>
+
+                                                    <p>Booking Date : {{ booking.booking_date }}</p>
+
+                                                    <p>Status : {{ booking.status }}</p>
+
+                                                </div>
+
+                                            </div>
+
+                                            {% endfor %}
+
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <form class="d-inline" method="post" action="/admin/customer/Flag/{{ cust.user_id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Flag</button></form>
+
+                        </td>
+                    </tr>
+                    
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% elif query_type=='treks' %}
+     <div class="card-body ms-3 mt-3 me-1 mb-3">
+                    <div class="row">
+                        {% for trek in treks %}
+                        <div class="col-lg-4 col-md-6">
+
+            <div class="card shadow-sm h-100">
+
+                <div class="card-body">
+
+
+                    <h4 class="card-title d-flex align-items-center gap-2">
+                        {{ trek.trek_name }}
+
+                        {% if trek.status_2 == "Started" %}
+                        <span class="badge bg-warning text-dark">Started</span>
+
+                        {% elif trek.status_2 == "Ongoing" %}
+                        <span class="badge bg-primary">Ongoing</span>
+
+                        {% elif trek.status_2 == "Completed" %}
+                        <span class="badge bg-success">Completed</span>
+
+                        {% endif %}
+
+
+                    </h4>
+
+                    <p><strong>Location:</strong> {{ trek.location }}</p>
+
+                    <p><strong>Difficulty:</strong> {{ trek.difficulty }}</p>
+
+                    <p><strong>Available Slots:</strong> {{ trek.slots }}</p>
+
+                    <p><strong>Price:</strong> ₹{{ trek.price }}</p>
+
+                    <p><strong>Assigned Staff:</strong> {{ trek.staff.name }}</p>
+
+                    <p><strong>Start Date:</strong> {{ trek.start_date }}</p>
+
+                    <p><strong>End Date:</strong> {{ trek.end_date }}</p>
+
+                    <p><strong>Duration:</strong> {{ trek.duration }} Days</p>
+                    <p>
+                        <strong>Bookings:</strong>
+                        <span class="badge bg-primary">
+                            {{ trek.bookings | rejectattr('status', 'equalto', 'Cancelled') | list | length }}
+                        </span>
+                    </p>
+
+                    <p class="fs-3"><strong>Status: {{trek.status}}</strong></p>
+                </div>
+            </div>
+        </div>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+{% endblock content%}
