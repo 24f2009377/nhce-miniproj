@@ -1,83 +1,129 @@
-# TREKTRACK — Live Trek Monitoring and Family Safety
+# TREKTRACK — Live Trek Monitoring & Family Safety
 
-A Flask, Flask-Login, Flask-SQLAlchemy and SQLite trekking application with booking-specific family access, staff location sharing, checkpoints, notifications, customer-consented geofence monitoring and an admin safety console.
+Flask + SQLite trekking management application with Admin, Trek Staff, Customer and read-only Family views.
 
-## Demo accounts
+## Demo credentials
 
-Run the seed script to create these accounts. These are **local classroom demo credentials only**; do not reuse them on a public deployment.
+These accounts are for a local classroom demonstration only. The current project stores passwords in plaintext for the demo; never deploy these credentials or this configuration with real users.
 
-| Role | Email | Password | What to demonstrate |
-|---|---|---|---|
-| Admin | `admin@gmail.com` | `admin12345`* | Create/configure treks, monitor live locations and investigate alerts |
-| Trek staff | `rahul@trek.com` | `staffdemo123` | Start/end a trek, share GPS or run simulated GPS movement |
-| Trekker / customer | `amit@gmail.com` | `customer123` | Browse treks, view booking, invite family and see notifications |
-| Family member | `family@trek.com` | `familydemo123` | View the shared booking, staff live location, checkpoints and notifications |
+| Role | Email | Password |
+|---|---|---|
+| Admin | admin@gmail.com | admin12345 |
+| Trek staff | rahul@trek.com | staffdemo123 |
+| Customer / trekker | amit@gmail.com | customer123 |
+| Family viewer 1 | family@trek.com | familydemo123 |
+| Family viewer 2 | family2@trek.com | familydemo123 |
+| Family viewer 3 | family3@trek.com | familydemo123 |
 
-`* `admin12345` is the default admin password when `TREKTRACK_DEMO_ADMIN_PASSWORD` is not set. If you set that environment variable before seeding, use its value instead. The seed script is idempotent: it creates missing demo users but does not overwrite an existing account's password. It only converts the known demo accounts from the previous hashed-password version to the documented demo passwords. If an account already exists with a different plaintext password, use that existing password or reset it in your local demo database.
+All three family logins are read-only and are pre-authorized for the sample booking so you can open several family screens during the presentation. Normal family access remains booking-scoped and is granted by the customer invitation flow.
 
-## Quick start (Windows PowerShell)
+Set `TREKTRACK_DEMO_ADMIN_PASSWORD` before seeding to override the default admin password.
 
-From the `TrekTrack` directory:
+## First-time setup — Windows PowerShell
 
 ```powershell
+cd TrekTrack
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 python migrate_db.py
-python create_initial_data.py
 $env:TREKTRACK_DEMO_MODE = '1'
+python create_initial_data.py
 python run.py
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000).
+Open http://127.0.0.1:5000.
 
-The database defaults to `instance/trek.db`. The migration creates a timestamped backup before modifying an existing database. The seed creates a sample **Kudremukh Trek** booking shared with the family demo account, and preconfigures an illustrative route plus two checkpoint coordinates. No manual route setup is needed for the simulated GPS walkthrough.
+## Start the demo next time
 
-## Live simulation — no phone or GPS needed
+```powershell
+cd TrekTrack
+.\.venv\Scripts\Activate.ps1
+$env:TREKTRACK_DEMO_MODE = '1'
+python create_initial_data.py
+python run.py
+```
 
-1. Keep the server running with `TREKTRACK_DEMO_MODE=1`.
-2. Open four separate browser profiles/incognito windows so each role can stay signed in:
-   - **Admin:** `admin@gmail.com` / `admin12345` → open **Safety operations**.
-   - **Family:** `family@trek.com` / `familydemo123` → keep the shared trek map open.
-   - **Customer:** `amit@gmail.com` / `customer123` → show the confirmed booking and family access.
-   - **Staff:** `rahul@trek.com` / `staffdemo123` → open **My treks**.
-3. In the Staff window click **Start simulated trek**.
-4. Watch the simulated staff marker move along the seeded route. Checkpoint visits are recorded by the normal location endpoint, and in-app notifications are created for the customer and authorized family account.
-5. Watch the Admin safety map and Family map refresh automatically. The staff page labels the feed as **SIMULATED GPS**.
-6. Let the short simulation complete, or click **Stop simulation**. Click **End trek** when you want to close the active sharing session.
+The seed script is repeatable: it keeps the same demo accounts, sample booking, family access and treks without decrementing capacity or creating duplicate booking grants each time.
 
-The simulation sends a sequence of location points through the same authenticated endpoint used by real staff GPS. It exercises the actual tracking, checkpoint and notification workflow rather than merely animating a marker in the browser. The seeded route coordinates are illustrative software-demo points near the Kudremukh area, **not a verified trail and not for real-world navigation**.
+## Reset demo activity
 
-If the demo-mode controls do not appear, stop the server with `Ctrl+C`, set `$env:TREKTRACK_DEMO_MODE = '1'`, then restart `python run.py`. The environment variable must be set before startup.
+To reset tracking history, alerts, checkpoint visits and trek state for the named demo treks:
+
+```powershell
+cd TrekTrack
+.\.venv\Scripts\Activate.ps1
+$env:TREKTRACK_DEMO_MODE = '1'
+python reset_demo_data.py
+python create_initial_data.py
+python run.py
+```
+
+This reset is scoped to the named demo treks and sample booking; it does not delete unrelated accounts or treks. Back up your database before running it.
+
+## Four-window live walkthrough
+
+Use separate browser profiles or Incognito windows so logins remain independent.
+
+1. **Admin:** log in as `admin@gmail.com`; open **Safety operations** and keep the live map and alert area visible.
+2. **Family:** log in using one of the family viewers; keep the staff map and checkpoint progress visible. Open additional family accounts in separate windows if you want to show multiple authorized viewers.
+3. **Customer:** log in as `amit@gmail.com`; show the sample confirmed booking and family access.
+4. **Staff:** log in as `rahul@trek.com`; open **My treks**.
+
+From Staff:
+- Click **Start simulated trek** to move the separate staff indicator along the seeded multi-waypoint route.
+- Watch checkpoint progress update as the staff route reaches checkpoint coordinates.
+- Click **Simulate customer leaving zone** to create a synthetic customer location outside the allowed corridor. This creates a geofence alert and admin notifications.
+- Switch to Admin **Safety operations** to inspect, acknowledge or close the alert.
+- Switch to a Family window to watch staff movement and checkpoint progress.
+- Click **End trek** to close the session.
+
+The staff location is sent through the normal authenticated location endpoint, so checkpoint detection and notifications use the app workflow. The customer deviation is clearly labelled synthetic and only available with demo mode enabled.
+
+## Map data warning
+
+The seeded coordinates are illustrative software-demo geometry—not verified hiking routes, trail GPX data or safe navigation instructions. Do not use the paths for real-world travel. Leaflet and OpenStreetMap tiles require internet access.
 
 ## Real GPS mode
 
-Leave `TREKTRACK_DEMO_MODE` unset (or set it to `0`) to use browser GPS. Staff must allow location access and use localhost or HTTPS. Location updates are foreground-only; a suspended or closed browser may pause them. Customer GPS is optional, separate from staff GPS, and requires explicit consent.
+Set demo mode off before startup:
 
-## Features
+```powershell
+$env:TREKTRACK_DEMO_MODE = '0'
+python run.py
+```
 
-- Customer trek browsing, booking, booking history, staff assignment and admin operations.
-- Booking-scoped family invitations with single-use random tokens stored as SHA-256 digests, seven-day expiry and revocation.
-- Staff GPS updates visible only to the assigned trek's authorized family members and admins. Family endpoints never return customer coordinates.
-- Checkpoint visits create one record and in-app notifications for active bookings and authorized family members.
-- Admin trek setup with route endpoints, ordered checkpoint pins and a permitted route corridor.
-- Staff start/end controls; checkpoint arrivals are detected automatically from location updates.
-- Customer GPS monitoring begins only after explicit consent during an active trek with a configured corridor.
-- Admin Safety operations page shows in-progress treks, staff paths, customer deviation alerts and recent checkpoint arrivals.
-- State-changing forms and JSON endpoints require CSRF tokens. Server routes check role, booking ownership, family access and assigned-staff ownership.
-- Trek cancellation retains booking history. Migration backs up an existing SQLite file before adding tables.
+Staff browser GPS requires permission and an open foreground page. Customer GPS is separate, opt-in and requires explicit consent. Family views receive staff location and checkpoint status only; they do not receive customer coordinates.
 
-## Security and privacy notes
+## Useful commands
 
-- **Demo passwords:** This local classroom version intentionally stores demo passwords in readable plaintext so they can be inspected in SQLite. Never deploy this configuration with real accounts or real user data. Replace it with password hashing before production.
-- Change demo passwords and the secret key before sharing a deployed instance.
-- Staff and customer GPS histories are stored separately. This version does not automatically delete old location history; define and implement a retention policy before real use.
-- Customer coordinates and admin alert locations are sensitive. Do not use real customer data in a public demo.
-- Browser GPS is foreground-only and depends on user permission. TREKTRACK does not claim background tracking.
-- No outbound email provider is configured. Family invitations are shown as copyable links in the customer dashboard.
-- Leaflet/OpenStreetMap tiles and place search need a network connection.
-- Run behind HTTPS with a production WSGI server for deployment. `python run.py` is for local demonstration.
+```powershell
+# Apply schema migration; creates a timestamped SQLite backup
+python migrate_db.py
 
-## Database migration
+# Recreate missing demo fixtures safely
+python create_initial_data.py
 
-`migrate_db.py` backs up the configured SQLite database before applying additive schema changes. It creates missing tables and indexes without dropping existing tables, normalizes legacy trek status values, and stops for review if duplicate active bookings are found.
+# Reset only seeded demo activity
+python reset_demo_data.py
+
+# Start server
+python run.py
+
+# Stop server
+# Ctrl+C
+
+# Leave virtual environment
+deactivate
+```
+
+## Project and privacy notes
+
+- Default local SQLite database: `instance/trek.db`.
+- Migrations are additive and make a timestamped backup before changing an existing database.
+- Demo password handling is intentionally simplified; replace with secure password hashing before production.
+- Change the secret key and passwords before sharing a deployed instance.
+- GPS coordinates and tracking history are sensitive. Implement retention and deletion policies before real use.
+- No email provider is configured; family invitation links are displayed in the customer dashboard.
+- Use HTTPS and a production WSGI server for deployment. `python run.py` is for local demonstration only.

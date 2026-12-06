@@ -1,4 +1,4 @@
-"""Idempotent seed data for the local TrekTrack classroom demonstration."""
+"""Repeatable demo seed data for local TrekTrack classroom demonstrations."""
 import os
 from datetime import date, timedelta
 
@@ -9,88 +9,103 @@ from app.extensions import db
 from app.models import Booking, FamilyAccess, Geofence, Trek, TrekCheckpoint, User, utcnow
 
 
-def ensure_user(email, name, password, role, mobile):
+def ensure_user(email, name, password, role, mobile=""):
     row = User.query.filter_by(email=email).first()
-    if row:
-        return row
-    row = User(email=email, name=name, password=password, role=role, status="active", mobile=mobile)
-    db.session.add(row)
-    db.session.flush()
+    if row is None:
+        row = User(email=email, name=name, password=password, role=role, status="active", mobile=mobile)
+        db.session.add(row)
+        db.session.flush()
+    elif row.role != role:
+        raise SystemExit(f"{email} exists with role {row.role!r}, expected {role!r}; refusing to change account role.")
     return row
 
 
 with app.app_context():
     if not inspect(db.engine).has_table("family_access"):
-        raise SystemExit("Run python migrate_db.py first; it backs up an existing SQLite database before schema changes.")
+        raise SystemExit("Run python migrate_db.py first.")
 
     admin_password = os.environ.get("TREKTRACK_DEMO_ADMIN_PASSWORD", "admin12345")
     admin = ensure_user("admin@gmail.com", "TrekTrack Admin", admin_password, "admin", "9876543200")
     staff = ensure_user("rahul@trek.com", "Rahul Sharma", "staffdemo123", "staff", "9876543210")
     customer = ensure_user("amit@gmail.com", "Amit", "customer123", "user", "9876543213")
-    family = ensure_user("family@trek.com", "Riya Sharma", "familydemo123", "family", "")
+    family_accounts = [
+        ("family@trek.com", "Riya Sharma"),
+        ("family2@trek.com", "Arjun Sharma"),
+        ("family3@trek.com", "Meera Sharma"),
+    ]
+    families = [ensure_user(email, name, "familydemo123", "family") for email, name in family_accounts]
 
-    # Convert only the known seeded accounts from the earlier hashed-password demo.
-    for account, password in ((admin, admin_password), (staff, "staffdemo123"), (customer, "customer123"), (family, "familydemo123")):
+    for account, password in [(admin, admin_password), (staff, "staffdemo123"), (customer, "customer123")] + [(row, "familydemo123") for row in families]:
         if account.password.startswith(("scrypt:", "pbkdf2:")):
             account.password = password
 
-    start = date.today() + timedelta(days=10)
-    trek = Trek.query.filter_by(trek_name="Kudremukh Trek", start_date=start).first()
-    if not trek:
-        trek = Trek(trek_name="Kudremukh Trek", location="Chikkamagaluru", difficulty="Moderate", duration=2, slots=20, price=2500, description="Classroom demo route with illustrative waypoint coordinates. Not for real-world navigation.", staff_id=staff.user_id, status="Open", status_2="Scheduled", start_date=start, end_date=start + timedelta(days=1))
-        db.session.add(trek)
-        db.session.flush()
-
-    # A short illustrative polyline makes simulated GPS ready immediately after seeding.
-    # These coordinates are only for the software demo, not a verified hiking route.
-    trek.start_place = trek.start_place or "Demo trailhead · Kudremukh area"
-    trek.start_latitude = trek.start_latitude if trek.start_latitude is not None else 13.17000
-    trek.start_longitude = trek.start_longitude if trek.start_longitude is not None else 75.25000
-    trek.end_place = trek.end_place or "Demo trail end · Kudremukh area"
-    trek.end_latitude = trek.end_latitude if trek.end_latitude is not None else 13.17300
-    trek.end_longitude = trek.end_longitude if trek.end_longitude is not None else 75.25400
-
-    checkpoints = {cp.sequence: cp for cp in trek.checkpoints}
-    demo_points = [
-        (1, "Forest Entry", "Illustrative demo checkpoint", 13.17100, 75.25130),
-        (2, "Ridge Viewpoint", "Illustrative demo checkpoint", 13.17200, 75.25270),
+    first_day = date.today() + timedelta(days=10)
+    demo_specs = [
+        ("Kudremukh Trek", "Chikkamagaluru", "Moderate", 2, 2500, 13.1700, 75.2500, "Forest Entry", "Ridge Viewpoint"),
+        ("Nandi Hills Sunrise Trek", "Chikkaballapur", "Easy", 1, 900, 13.3700, 77.6830, "Sunrise Gate", "Tipu's Drop"),
+        ("Skandagiri Night Trek", "Chikkaballapur", "Hard", 1, 1800, 13.3970, 77.6830, "Papagni Temple", "Hilltop View"),
     ]
-    for sequence, name, description, latitude, longitude in demo_points:
-        checkpoint = checkpoints.get(sequence)
-        if checkpoint is None:
-            checkpoint = TrekCheckpoint(trek_id=trek.trek_id, name=name, description=description, sequence=sequence, active=True)
-            db.session.add(checkpoint)
-        checkpoint.name = name
-        checkpoint.description = description
-        checkpoint.latitude = latitude if checkpoint.latitude is None else checkpoint.latitude
-        checkpoint.longitude = longitude if checkpoint.longitude is None else checkpoint.longitude
-        checkpoint.active = True
-
-    fence = Geofence.query.filter_by(trek_id=trek.trek_id).first()
-    if fence is None:
-        fence = Geofence(trek_id=trek.trek_id, center_latitude=trek.start_latitude, center_longitude=trek.start_longitude, radius_m=500, corridor_mode=True, active=True)
-        db.session.add(fence)
-    else:
-        fence.center_latitude = trek.start_latitude
-        fence.center_longitude = trek.start_longitude
-        fence.radius_m = 500
-        fence.corridor_mode = True
-        fence.active = True
-
-    if not Booking.query.filter_by(user_id=customer.user_id, trek_id=trek.trek_id, status="Confirmed").first():
-        if trek.slots > 0 and trek.status == "Open":
-            trek.slots -= 1
-            db.session.add(Booking(user_id=customer.user_id, trek_id=trek.trek_id, status="Confirmed"))
+    seeded_treks = []
+    for index, (name, location, difficulty, duration, price, lat, lon, cp1, cp2) in enumerate(demo_specs):
+        start = first_day + timedelta(days=index * 3)
+        trek = Trek.query.filter_by(trek_name=name, start_date=start).first()
+        if trek is None:
+            trek = Trek(
+                trek_name=name, location=location, difficulty=difficulty, duration=duration,
+                slots=20, price=price,
+                description="Synthetic classroom demonstration path. Not verified for outdoor navigation.",
+                staff_id=staff.user_id, status="Open", status_2="Scheduled",
+                start_date=start, end_date=start + timedelta(days=duration - 1)
+            )
+            db.session.add(trek)
             db.session.flush()
+        if trek.status != "Cancelled" and trek.status_2 != "Completed":
+            trek.status, trek.status_2, trek.staff_id = "Open", "Scheduled", staff.user_id
+            trek.start_place, trek.end_place = "Demo trailhead", "Demo trail end"
+            trek.start_latitude, trek.start_longitude = lat, lon
+            trek.end_latitude, trek.end_longitude = lat + 0.0042, lon + 0.0060
 
-    booking = Booking.query.filter_by(user_id=customer.user_id, trek_id=trek.trek_id, status="Confirmed").first()
-    if booking and family.role == "family":
+            existing = {cp.sequence: cp for cp in trek.checkpoints}
+            for seq, name_cp, dlat, dlon in [
+                (1, cp1, 0.0010, 0.0016),
+                (2, cp2, 0.0028, 0.0037),
+            ]:
+                cp = existing.get(seq)
+                if cp is None:
+                    cp = TrekCheckpoint(trek_id=trek.trek_id, name=name_cp, description="Synthetic demo checkpoint", sequence=seq, active=True)
+                    db.session.add(cp)
+                cp.name, cp.description = name_cp, "Synthetic demo checkpoint"
+                cp.latitude, cp.longitude, cp.active = lat + dlat, lon + dlon, True
+
+            fence = Geofence.query.filter_by(trek_id=trek.trek_id).first()
+            if fence is None:
+                fence = Geofence(trek_id=trek.trek_id, center_latitude=lat, center_longitude=lon, radius_m=500, corridor_mode=True, active=True)
+                db.session.add(fence)
+            else:
+                fence.center_latitude, fence.center_longitude = lat, lon
+                fence.radius_m, fence.corridor_mode, fence.active = 500, True, True
+        seeded_treks.append(trek)
+
+    # One sample customer booking is used for the full role-based presentation.
+    sample_trek = seeded_treks[0]
+    booking = Booking.query.filter_by(user_id=customer.user_id, trek_id=sample_trek.trek_id, status="Confirmed").first()
+    if booking is None:
+        booking = Booking.query.filter_by(user_id=customer.user_id, trek_id=sample_trek.trek_id, status="Cancelled").first()
+        if booking is None:
+            booking = Booking(user_id=customer.user_id, trek_id=sample_trek.trek_id, status="Confirmed")
+            db.session.add(booking)
+            sample_trek.slots = max(0, sample_trek.slots - 1)
+        else:
+            booking.status = "Confirmed"
+            sample_trek.slots = max(0, sample_trek.slots - 1)
+    db.session.flush()
+    for family in families:
         access = FamilyAccess.query.filter_by(booking_id=booking.booking_id, family_user_id=family.user_id).first()
-        if access and access.revoked_at:
-            access.revoked_at, access.granted_at = None, utcnow()
-        elif not access:
+        if access is None:
             db.session.add(FamilyAccess(booking_id=booking.booking_id, family_user_id=family.user_id, granted_by_user_id=customer.user_id))
+        elif access.revoked_at is not None:
+            access.revoked_at, access.granted_at = None, utcnow()
 
     db.session.commit()
-    print("Demo data is ready. Accounts: admin@gmail.com / TREKTRACK_DEMO_ADMIN_PASSWORD (default admin12345), rahul@trek.com / staffdemo123, amit@gmail.com / customer123, family@trek.com / familydemo123.")
-    print("Kudremukh Trek now has illustrative route coordinates and two checkpoints for the simulated GPS demo. These points are not for navigation.")
+    print("Demo accounts ready: admin, staff, customer, and 3 family viewers.")
+    print("Three treks are seeded. All route coordinates are synthetic and must not be used for real navigation.")
