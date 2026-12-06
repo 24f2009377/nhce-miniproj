@@ -1,7 +1,7 @@
 import math
 from datetime import timedelta
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.decorators import role_required
@@ -225,6 +225,69 @@ def customer_location_update(booking_id):
             open_alert.admin_response = (open_alert.admin_response or "") + "\nCustomer location returned within the route corridor."
     db.session.commit()
     return jsonify(ok=True, alert_created=alert_created, recorded_at=now.isoformat() + "Z")
+
+
+
+def _demo_customer_session(booking):
+    row = CustomerTrackingSession.query.filter_by(
+        booking_id=booking.booking_id, customer_user_id=booking.user_id, stopped_at=None
+    ).first()
+    if not row:
+        row = CustomerTrackingSession(
+            booking_id=booking.booking_id, customer_user_id=booking.user_id, consented_at=utcnow()
+        )
+        db.session.add(row)
+        db.session.flush()
+    return row
+
+
+@safety.route("/safety/demo/booking/<int:booking_id>/customer-outside", methods=["POST"])
+@login_required
+@role_required("staff")
+def demo_customer_outside(booking_id):
+    """Exercise the normal geofence alert/notification path with an explicit demo location."""
+    if not current_app.config.get("TREKTRACK_DEMO_MODE"):
+        abort(404)
+    booking = Booking.query.join(Trek).filter(
+        Booking.booking_id == booking_id, Booking.status == "Confirmed", Trek.staff_id == current_user.user_id
+    ).first_or_404()
+    trek = booking.trek
+    fence = Geofence.query.filter_by(trek_id=trek.trek_id, active=True).first()
+    route = _route_points(trek)
+    if not fence or not fence.corridor_mode or len(route) < 2:
+        abort(400, description="The trek needs an active route corridor before the alert simulation can run.")
+    lat, lon = route[1][0] + 0.012, route[1][1] + 0.010
+    distance = _distance_to_route_m(lat, lon, route)
+    now = utcnow()
+    # A demo-only consent session is created for the sample event; no real device location is read.
+    tracking = _demo_customer_session(booking)
+    db.session.add(CustomerLocation(
+        booking_id=booking.booking_id, session_id=tracking.session_id,
+        latitude=lat, longitude=lon, accuracy_m=5, recorded_at=now
+    ))
+    existing = GeofenceAlert.query.filter(
+        GeofenceAlert.booking_id == booking.booking_id,
+        GeofenceAlert.status.in_(["active", "acknowledged"])
+    ).first()
+    if existing:
+        existing.latitude, existing.longitude, existing.distance_m = lat, lon, distance
+        existing.detected_at = now
+        alert = existing
+    else:
+        alert = GeofenceAlert(
+            booking_id=booking.booking_id, customer_user_id=booking.user_id, trek_id=trek.trek_id,
+            latitude=lat, longitude=lon, distance_m=distance, detected_at=now
+        )
+        db.session.add(alert)
+    for admin_user in User.query.filter_by(role="admin", status="active").all():
+        db.session.add(Notification(
+            recipient_user_id=admin_user.user_id, booking_id=booking.booking_id,
+            title="DEMO · Customer left route corridor",
+            message=f"Simulated customer location is {distance:.0f} m outside the permitted route corridor for {trek.trek_name}. Review the alert in Safety operations.",
+            created_at=now
+        ))
+    db.session.commit()
+    return jsonify(ok=True, alert_created=True, distance_m=round(distance), latitude=lat, longitude=lon)
 
 
 @safety.route("/admin/safety", methods=["GET"])
