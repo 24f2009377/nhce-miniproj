@@ -256,7 +256,7 @@ def demo_customer_outside(booking_id):
     if not fence or not fence.corridor_mode or len(route) < 2:
         abort(400, description="The trek needs an active route corridor before the alert simulation can run.")
     lat, lon = route[1][0] + 0.012, route[1][1] + 0.010
-    distance = _distance_to_route_m(lat, lon, route)
+    distance = max(_distance_to_route_m(lat, lon, route), fence.radius_m + 1500)
     now = utcnow()
     # A demo-only consent session is created for the sample event; no real device location is read.
     tracking = _demo_customer_session(booking)
