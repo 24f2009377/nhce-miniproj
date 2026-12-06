@@ -2,9 +2,9 @@
 
 Flask + SQLite trekking management application with Admin, Trek Staff, Customer and read-only Family views.
 
-## 1. Demo logins
+## Demo credentials
 
-All accounts below are local classroom-demo accounts only. Do not deploy these passwords or the current plaintext-password demo configuration.
+These accounts are for a local classroom demonstration only. The current project stores passwords in plaintext for the demo; never deploy these credentials or this configuration with real users.
 
 | Role | Email | Password |
 |---|---|---|
@@ -15,13 +15,11 @@ All accounts below are local classroom-demo accounts only. Do not deploy these p
 | Family viewer 2 | family2@trek.com | familydemo123 |
 | Family viewer 3 | family3@trek.com | familydemo123 |
 
-Each family login is read-only and is explicitly granted access to the seeded sample booking. These accounts are only for the demo booking. A real family user must be invited by a customer and can only view the booking they were granted access to.
+All three family logins are read-only and are pre-authorized for the sample booking so you can open several family screens during the presentation. Normal family access remains booking-scoped and is granted by the customer invitation flow.
 
-Set `TREKTRACK_DEMO_ADMIN_PASSWORD` before seeding to override the admin password. The default is `admin12345`.
+Set `TREKTRACK_DEMO_ADMIN_PASSWORD` before seeding to override the default admin password.
 
-## 2. First-time setup (Windows PowerShell)
-
-Open PowerShell and enter the project folder:
+## First-time setup — Windows PowerShell
 
 ```powershell
 cd TrekTrack
@@ -35,11 +33,9 @@ python create_initial_data.py
 python run.py
 ```
 
-Open http://127.0.0.1:5000
+Open http://127.0.0.1:5000.
 
-## 3. Every subsequent demo startup
-
-When the database has already been migrated and seeded:
+## Start the demo next time
 
 ```powershell
 cd TrekTrack
@@ -49,82 +45,85 @@ python create_initial_data.py
 python run.py
 ```
 
-The seed is repeatable and does not decrement sample trek capacity or create duplicate bookings/access grants on every run. It recreates missing demo users and seed data. It does not delete or reset unrelated accounts or treks.
+The seed script is repeatable: it keeps the same demo accounts, sample booking, family access and treks without decrementing capacity or creating duplicate booking grants each time.
 
-## 4. Reset the demo data
+## Reset demo activity
 
-To restore a clean demo dataset (only the seeded demo records) without deleting other app users/treks, run:
+To reset tracking history, alerts, checkpoint visits and trek state for the named demo treks:
 
 ```powershell
 cd TrekTrack
 .\.venv\Scripts\Activate.ps1
 $env:TREKTRACK_DEMO_MODE = '1'
 python reset_demo_data.py
+python create_initial_data.py
 python run.py
 ```
 
-The reset command is intended for a local classroom database. It clears demo tracking sessions, locations, checkpoint visits and geofence alerts for the seeded booking/treks, resets the seeded treks to Scheduled/Open, reopens the sample booking, and reseeds family grants. Back up your database before using it on a database containing important data.
+This reset is scoped to the named demo treks and sample booking; it does not delete unrelated accounts or treks. Back up your database before running it.
 
-## 5. Four-window presentation flow
+## Four-window live walkthrough
 
-Use separate browser profiles or Incognito windows so the role sessions do not overwrite one another.
+Use separate browser profiles or Incognito windows so logins remain independent.
 
-1. **Admin** — sign in as `admin@gmail.com`, open **Safety operations**. Leave the live map and alert panel visible.
-2. **Family** — sign in using any of the three family accounts. Keep the shared trek map and checkpoint progress visible.
-3. **Customer** — sign in as `amit@gmail.com`. Show the confirmed booking and family access.
-4. **Staff** — sign in as `rahul@trek.com`, open **My treks**.
+1. **Admin:** log in as `admin@gmail.com`; open **Safety operations** and keep the live map and alert area visible.
+2. **Family:** log in using one of the family viewers; keep the staff map and checkpoint progress visible. Open additional family accounts in separate windows if you want to show multiple authorized viewers.
+3. **Customer:** log in as `amit@gmail.com`; show the sample confirmed booking and family access.
+4. **Staff:** log in as `rahul@trek.com`; open **My treks**.
 
-From the Staff window:
+From Staff:
+- Click **Start simulated trek** to move the separate staff indicator along the seeded multi-waypoint route.
+- Watch checkpoint progress update as the staff route reaches checkpoint coordinates.
+- Click **Simulate customer leaving zone** to create a synthetic customer location outside the allowed corridor. This creates a geofence alert and admin notifications.
+- Switch to Admin **Safety operations** to inspect, acknowledge or close the alert.
+- Switch to a Family window to watch staff movement and checkpoint progress.
+- Click **End trek** to close the session.
 
-- Click **Start simulated trek**. The staff marker follows the multi-waypoint demo route using frequent location updates.
-- Watch the checkpoint progress update as the simulated staff movement reaches checkpoint coordinates.
-- Click **Simulate customer leaving zone**. This sends an explicitly synthetic customer location beyond the permitted route corridor, creates a geofence alert, and notifies every active admin.
-- Switch to Admin **Safety operations** to acknowledge or close the alert.
-- Switch to a Family window to see staff movement and checkpoint progress.
-- Click **End trek** after the walkthrough.
+The staff location is sent through the normal authenticated location endpoint, so checkpoint detection and notifications use the app workflow. The customer deviation is clearly labelled synthetic and only available with demo mode enabled.
 
-The moving staff indicator is a distinct circular marker; checkpoint and route endpoint symbols remain separate map features. Movement uses interpolated short steps to look smoother than jumping between a few large points.
+## Map data warning
 
-## 6. Demo route and location notes
+The seeded coordinates are illustrative software-demo geometry—not verified hiking routes, trail GPX data or safe navigation instructions. Do not use the paths for real-world travel. Leaflet and OpenStreetMap tiles require internet access.
 
-The seeded trail points are illustrative coordinates generated for demonstrating map rendering, checkpoint detection, live updates and geofence calculations. They are **not verified hiking tracks and must never be used for real navigation**. Leaflet map tiles come from OpenStreetMap and require internet access.
+## Real GPS mode
 
-## 7. Real GPS mode
-
-To use staff browser GPS instead of the simulator, set demo mode to zero or leave it unset:
+Set demo mode off before startup:
 
 ```powershell
 $env:TREKTRACK_DEMO_MODE = '0'
 python run.py
 ```
 
-The staff browser must grant location permission and remain open in the foreground. The application does not claim background tracking. Customer tracking is separate and requires explicit consent during an active trek. Family accounts only receive staff location and checkpoint progress for bookings they are authorized to view; they never receive customer GPS coordinates.
+Staff browser GPS requires permission and an open foreground page. Customer GPS is separate, opt-in and requires explicit consent. Family views receive staff location and checkpoint status only; they do not receive customer coordinates.
 
-## 8. Useful commands
+## Useful commands
 
 ```powershell
-# Start app
-python run.py
-
-# Recreate any missing demo fixtures (safe to repeat)
-python create_initial_data.py
-
-# Apply schema migration (makes a backup of an existing SQLite database)
+# Apply schema migration; creates a timestamped SQLite backup
 python migrate_db.py
 
-# Stop app
-# Press Ctrl+C in the server terminal
+# Recreate missing demo fixtures safely
+python create_initial_data.py
 
-# Leave the virtual environment
+# Reset only seeded demo activity
+python reset_demo_data.py
+
+# Start server
+python run.py
+
+# Stop server
+# Ctrl+C
+
+# Leave virtual environment
 deactivate
 ```
 
-## 9. Project notes and safety
+## Project and privacy notes
 
-- Default local database: `instance/trek.db`.
-- Migration is additive and creates a timestamped database backup before applying schema changes.
-- Demo credentials are intentionally simple for evaluation. The project currently supports plaintext demo passwords; replace this with secure password hashing before any real deployment.
-- Change the secret key and credentials before sharing a deployed instance.
-- Location history is sensitive data. Add a retention policy before real use.
-- No outbound email service is configured; family invitations are displayed as copyable links.
+- Default local SQLite database: `instance/trek.db`.
+- Migrations are additive and make a timestamped backup before changing an existing database.
+- Demo password handling is intentionally simplified; replace with secure password hashing before production.
+- Change the secret key and passwords before sharing a deployed instance.
+- GPS coordinates and tracking history are sensitive. Implement retention and deletion policies before real use.
+- No email provider is configured; family invitation links are displayed in the customer dashboard.
 - Use HTTPS and a production WSGI server for deployment. `python run.py` is for local demonstration only.
