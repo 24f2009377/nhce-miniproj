@@ -4,16 +4,16 @@ A Flask, Flask-Login, Flask-SQLAlchemy and SQLite trekking application with book
 
 ## Demo accounts
 
-Run the seed script (see setup below) to create these accounts. These are **local classroom demo credentials only**; do not reuse them on a public deployment.
+Run the seed script to create these accounts. These are **local classroom demo credentials only**; do not reuse them on a public deployment.
 
 | Role | Email | Password | What to demonstrate |
 |---|---|---|---|
-| Admin | `admin@gmail.com` | `admin12345`* | Create/configure treks, routes, checkpoints, monitor live locations and investigate alerts |
+| Admin | `admin@gmail.com` | `admin12345`* | Create/configure treks, monitor live locations and investigate alerts |
 | Trek staff | `rahul@trek.com` | `staffdemo123` | Start/end a trek, share GPS or run simulated GPS movement |
-| Trekker / customer | `amit@gmail.com` | `customer123` | Browse and book treks, invite family, view checkpoint notifications, optionally consent to GPS |
-| Family member | `family@trek.com` | `familydemo123` | View the shared booking, staff live location, checkpoint progress and notifications |
+| Trekker / customer | `amit@gmail.com` | `customer123` | Browse treks, view booking, invite family and see notifications |
+| Family member | `family@trek.com` | `familydemo123` | View the shared booking, staff live location, checkpoints and notifications |
 
-`* `admin12345` is the default admin password when `TREKTRACK_DEMO_ADMIN_PASSWORD` is not set. If you set that environment variable before seeding, use its value instead. The seed script is idempotent: it creates missing demo users but does not overwrite an existing account's password. If an account already exists with a different password, use that existing password or reset it in your local demo database.
+`* `admin12345` is the default admin password when `TREKTRACK_DEMO_ADMIN_PASSWORD` is not set. If you set that environment variable before seeding, use its value instead. The seed script is idempotent: it creates missing demo users but does not overwrite an existing account's password. It only converts the known demo accounts from the previous hashed-password version to the documented demo passwords. If an account already exists with a different plaintext password, use that existing password or reset it in your local demo database.
 
 ## Quick start (Windows PowerShell)
 
@@ -25,51 +25,34 @@ py -m venv .venv
 python -m pip install -r requirements.txt
 python migrate_db.py
 python create_initial_data.py
+$env:TREKTRACK_DEMO_MODE = '1'
 python run.py
 ```
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
-The database defaults to `instance/trek.db`. The migration creates a timestamped backup before modifying an existing database. The seed data creates a sample **Kudremukh Trek** booking shared with the family demo account.
+The database defaults to `instance/trek.db`. The migration creates a timestamped backup before modifying an existing database. The seed creates a sample **Kudremukh Trek** booking shared with the family demo account, and preconfigures an illustrative route plus two checkpoint coordinates. No manual route setup is needed for the simulated GPS walkthrough.
 
-## One-command live simulation
+## Live simulation — no phone or GPS needed
 
-You do not need a phone, GPS permission or to walk around to demonstrate live movement. TREKTRACK already has a simulated staff GPS mode that sends coordinates through the same authenticated location endpoint used by real GPS updates. The normal admin map, family map, checkpoint logic and notification pipeline receive those updates.
+1. Keep the server running with `TREKTRACK_DEMO_MODE=1`.
+2. Open four separate browser profiles/incognito windows so each role can stay signed in:
+   - **Admin:** `admin@gmail.com` / `admin12345` → open **Safety operations**.
+   - **Family:** `family@trek.com` / `familydemo123` → keep the shared trek map open.
+   - **Customer:** `amit@gmail.com` / `customer123` → show the confirmed booking and family access.
+   - **Staff:** `rahul@trek.com` / `staffdemo123` → open **My treks**.
+3. In the Staff window click **Start simulated trek**.
+4. Watch the simulated staff marker move along the seeded route. Checkpoint visits are recorded by the normal location endpoint, and in-app notifications are created for the customer and authorized family account.
+5. Watch the Admin safety map and Family map refresh automatically. The staff page labels the feed as **SIMULATED GPS**.
+6. Let the short simulation complete, or click **Stop simulation**. Click **End trek** when you want to close the active sharing session.
 
-In PowerShell, enable demo mode **before starting the server**:
+The simulation sends a sequence of location points through the same authenticated endpoint used by real staff GPS. It exercises the actual tracking, checkpoint and notification workflow rather than merely animating a marker in the browser. The seeded route coordinates are illustrative software-demo points near the Kudremukh area, **not a verified trail and not for real-world navigation**.
 
-```powershell
-$env:TREKTRACK_DEMO_MODE = '1'
-python run.py
-```
-
-If the server is already running, stop it with `Ctrl+C` and restart it after setting the variable. Demo mode adds the **Start simulated trek** control to the staff trek page. It moves along the saved route, posts a sequence of location updates and automatically triggers checkpoint arrival when a checkpoint is reached. The simulation is deliberately labelled as simulated GPS.
-
-### Configure a route once
-
-1. Sign in as Admin.
-2. Open **Treks & routes** and edit the seeded Kudremukh Trek (or create a trek).
-3. Set a valid start and end place using the map/place search.
-4. Add checkpoint pins in the order they should be visited. The demo seed includes two checkpoint names, but they need map coordinates configured.
-5. Save the route and permitted corridor radius.
-6. Sign in as Trek staff, open **My treks**, and start **Simulated trek**.
-
-The simulator requires at least two saved route points. The blue line is a visual connector between waypoints, not a terrain-verified hiking path.
-
-### Recommended four-role presentation flow
-
-Use separate browser profiles/incognito windows so the four accounts stay signed in independently.
-
-1. **Admin window:** Open **Safety operations**. Keep the live map, active treks, checkpoint events and alerts visible.
-2. **Family window:** Sign in as `family@trek.com`. Open the shared Kudremukh booking. The map refreshes staff location automatically and the checkpoint list updates as the simulation reaches pins.
-3. **Customer window:** Sign in as `amit@gmail.com`. Show the booking, family access and checkpoint notifications. Customer GPS is optional and requires explicit consent; it is separate from staff GPS.
-4. **Staff window:** Sign in as `rahul@trek.com`, open **My treks**, and click **Start simulated trek**. Watch the marker move on the staff, admin and family maps. Stop the simulation or let it complete, then use **End trek** to stop sharing.
-
-The simulation moves through each segment in short steps, so the full route can take a little while. Keep the admin and family pages open while it runs.
+If the demo-mode controls do not appear, stop the server with `Ctrl+C`, set `$env:TREKTRACK_DEMO_MODE = '1'`, then restart `python run.py`. The environment variable must be set before startup.
 
 ## Real GPS mode
 
-Leave `TREKTRACK_DEMO_MODE` unset (or set it to `0`) to use browser GPS. Staff must allow location access and use localhost or HTTPS. Location updates are foreground-only; a suspended or closed browser may pause them. The customer GPS workflow is optional and consent-based.
+Leave `TREKTRACK_DEMO_MODE` unset (or set it to `0`) to use browser GPS. Staff must allow location access and use localhost or HTTPS. Location updates are foreground-only; a suspended or closed browser may pause them. Customer GPS is optional, separate from staff GPS, and requires explicit consent.
 
 ## Features
 
