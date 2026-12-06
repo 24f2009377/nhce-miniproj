@@ -27,13 +27,21 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-python migrate_db.py
-$env:TREKTRACK_DEMO_MODE = '1'
-python create_initial_data.py
-python run.py
+
 ```
 
 Open http://127.0.0.1:5000.
+
+python reset_demo_data.py
+python create_initial_data.py
+python run.py
+
+python migrate_db.py
+
+$env:TREKTRACK_DEMO_MODE = '1'
+
+python create_initial_data.py
+python run.py
 
 ## Start the demo next time
 
